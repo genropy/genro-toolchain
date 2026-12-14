@@ -30,6 +30,8 @@ PROJECTS_ROOT = PurePosixPath("/home/genro/genropy_projects")
 class DockerizeOptions:
     image_name: str | None = None
     version_tag: str = "latest"
+    # More tags for the same image, e.g. an immutable <branch>-<sha> tag next to 'latest'.
+    extra_tags: list[str] = field(default_factory=list)
     architecture: str = "linux/amd64"
     build_progress: str = "auto"
     bleeding: bool = False
@@ -86,6 +88,12 @@ class Dockerizer:
     @property
     def image_ref(self) -> str:
         return f"{self.image_name}:{self.options.version_tag}"
+
+    @property
+    def image_refs(self) -> list[str]:
+        """The main reference first, then one per extra tag (duplicates dropped)."""
+        tags = dict.fromkeys([self.options.version_tag, *self.options.extra_tags])
+        return [f"{self.image_name}:{tag}" for tag in tags]
 
     @property
     def main_repository(self) -> Repository:
@@ -268,14 +276,18 @@ class Dockerizer:
         cmd += [
             "--platform", self.options.architecture,
             "--progress", self.options.build_progress,
-            "-t", self.image_ref,
-            str(context),
         ]  # fmt: skip
+        for ref in self.image_refs:
+            cmd += ["-t", ref]
+        cmd.append(str(context))
         return cmd
+
+    def _push_ref(self, ref: str) -> str:
+        return f"{self.options.registry}/{self.options.username}/{ref}"
 
     @property
     def push_ref(self) -> str:
-        return f"{self.options.registry}/{self.options.username}/{self.image_ref}"
+        return self._push_ref(self.image_ref)
 
     def _docker(self, cmd: list[str]) -> None:
         logger.info("Running: %s", " ".join(cmd))
@@ -284,9 +296,11 @@ class Dockerizer:
             raise ToolchainError(f"'{' '.join(cmd[:2])}' failed (exit {result.returncode})")
 
     def push(self) -> None:
-        logger.info("Tagging %s as %s", self.image_ref, self.push_ref)
-        self._docker(["docker", "tag", self.image_ref, self.push_ref])
-        self._docker(["docker", "push", self.push_ref])
+        for ref in self.image_refs:
+            target = self._push_ref(ref)
+            logger.info("Tagging %s as %s", ref, target)
+            self._docker(["docker", "tag", ref, target])
+            self._docker(["docker", "push", target])
 
     def write_compose(self, folder: Path | None = None) -> Path:
         path = (folder or Path.cwd()) / f"{self.instance.name}-compose.yml"

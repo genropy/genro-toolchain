@@ -99,6 +99,14 @@ def add_dockerize_arguments(parser: argparse.ArgumentParser) -> None:
 
     extra = parser.add_argument_group("genro-toolchain options")
     extra.add_argument(
+        "--extra-tag",
+        dest="extra_tags",
+        action="append",
+        default=[],
+        metavar="TAG",
+        help="Additional tag for the image, also pushed with --push (repeatable)",
+    )
+    extra.add_argument(
         "--project-dir",
         metavar="DIR",
         help="Where to look up the instance by name (default: current dir)",
@@ -134,6 +142,7 @@ def run_dockerize(args: argparse.Namespace) -> int:
     options = DockerizeOptions(
         image_name=args.image_name,
         version_tag=args.version_tag,
+        extra_tags=args.extra_tags,
         architecture=args.architecture,
         build_progress=args.build_progress,
         bleeding=args.bleeding,

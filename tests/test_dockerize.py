@@ -216,6 +216,39 @@ def test_build_push_and_compose(workspace, tmp_path, monkeypatch):
     assert compose["services"]["myapp"]["labels"]["traefik.enable"] == "true"
 
 
+def test_extra_tags_built_and_pushed(workspace, tmp_path, monkeypatch):
+    calls = []
+
+    def fake_run(cmd, *args, **kwargs):
+        if cmd[0] == "docker":
+            calls.append(cmd)
+            return subprocess.CompletedProcess(cmd, 0)
+        return real_run(cmd, *args, **kwargs)
+
+    real_run = subprocess.run
+    monkeypatch.setattr("genro_toolchain.dockerize.builder.subprocess.run", fake_run)
+    monkeypatch.setattr("genro_toolchain.dockerize.builder.shutil.which", lambda _: "/bin/x")
+    monkeypatch.chdir(tmp_path)
+
+    d = _dockerizer(
+        workspace,
+        image_name="shop",
+        extra_tags=["main-abc1234-17", "latest"],
+        push=True,
+        registry="reg.local",
+        username="acme",
+    )
+    d.run()
+    build, *pushes = calls
+    assert build[-5:-1] == ["-t", "shop:latest", "-t", "shop:main-abc1234-17"]
+    assert pushes == [
+        ["docker", "tag", "shop:latest", "reg.local/acme/shop:latest"],
+        ["docker", "push", "reg.local/acme/shop:latest"],
+        ["docker", "tag", "shop:main-abc1234-17", "reg.local/acme/shop:main-abc1234-17"],
+        ["docker", "push", "reg.local/acme/shop:main-abc1234-17"],
+    ]
+
+
 def test_build_failure_reported(workspace, tmp_path, monkeypatch):
     real_run = subprocess.run
 

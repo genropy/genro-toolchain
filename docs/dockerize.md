@@ -111,6 +111,12 @@ The instance folder must be inside a git working tree.
 
 ### genro-toolchain options
 
+`--extra-tag TAG`
+: Additional tag for the same image (repeatable). It is applied at build time
+  and, with `--push`, pushed as `REGISTRY/USERNAME/NAME:TAG` too. Useful for an
+  immutable tag next to a moving one, e.g. `-t latest --extra-tag main-abc1234-1700000000`.
+  The `org.opencontainers.image.version` label still comes from `-t`.
+
 `--project-dir DIR`
 : Where to look up the instance by name. Default: the current directory.
 
